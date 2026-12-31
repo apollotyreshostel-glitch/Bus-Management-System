@@ -21,14 +21,28 @@ async function bootstrap() {
 
 async function start() {
   mongoose.set('strictQuery', true);
-  await mongoose.connect(env.mongoUri);
+  mongoose.connection.on('error', (err) => console.error('[MongoDB] Connection error:', err.message));
+  mongoose.connection.on('disconnected', () => console.warn('[MongoDB] Disconnected'));
+  mongoose.connection.on('reconnected', () => console.log('[MongoDB] Reconnected'));
+  await mongoose.connect(env.mongoUri, { serverSelectionTimeoutMS: 5000 });
   console.log('MongoDB connected');
   await Promise.all([User, Bus, BusTransaction, RouteModel, Shift, Setting, Role].map((m) => m.syncIndexes()));
   await bootstrap();
-  app.listen(env.port, () => console.log(`API listening on http://localhost:${env.port}`));
+  const server = app.listen(env.port, () => console.log(`API listening on http://localhost:${env.port}`));
+  server.on('error', (err) => {
+    if (err.code === 'EADDRINUSE') {
+      console.error(`Port ${env.port} is already in use. Stop the existing process or change PORT in Back-end/.env.`);
+    } else {
+      console.error('Server error:', err.message);
+    }
+    process.exit(1);
+  });
 }
 
 start().catch((e) => {
   console.error('Failed to start:', e.message);
+  if (e.name === 'MongooseServerSelectionError') {
+    console.error('Check that MongoDB is running or set a valid MongoDB Atlas MONGO_URI in Back-end/.env.');
+  }
   process.exit(1);
 });

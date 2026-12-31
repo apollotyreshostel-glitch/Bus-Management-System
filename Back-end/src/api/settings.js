@@ -15,19 +15,20 @@ const router = express.Router();
 const UPLOAD_DIR = path.join(__dirname, '..', '..', 'uploads');
 fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 
-const publicView = (s) => ({
-  appName: s.appName,
-  primaryColor: s.primaryColor,
-  secondaryColor: s.secondaryColor,
+const D = Setting.DEFAULTS;
+const publicView = (s = {}) => ({
+  appName: s.appName ?? D.appName,
+  primaryColor: s.primaryColor ?? D.primaryColor,
+  secondaryColor: s.secondaryColor ?? D.secondaryColor,
   logoUrl: s.logoFile ? `/uploads/${s.logoFile}` : null,
-  timezone: s.timezone,
+  timezone: s.timezone ?? D.timezone,
 });
-const fullView = (s) => ({
+const fullView = (s = {}) => ({
   ...publicView(s),
-  duplicateScanWindowSeconds: s.duplicateScanWindowSeconds,
-  securityCanCorrect: s.securityCanCorrect,
-  maxHeadcount: s.maxHeadcount,
-  headcountBasis: s.headcountBasis,
+  duplicateScanWindowSeconds: s.duplicateScanWindowSeconds ?? D.duplicateScanWindowSeconds,
+  securityCanCorrect: s.securityCanCorrect ?? D.securityCanCorrect,
+  maxHeadcount: s.maxHeadcount ?? D.maxHeadcount,
+  headcountBasis: s.headcountBasis ?? D.headcountBasis,
 });
 
 // Public: needed by the login page for branding

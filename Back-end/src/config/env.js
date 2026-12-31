@@ -1,4 +1,5 @@
-require('dotenv').config();
+const path = require('path');
+require('dotenv').config({ path: path.join(__dirname, '..', '..', '.env') });
 
 const env = {
   nodeEnv: process.env.NODE_ENV || 'development',
@@ -6,7 +7,7 @@ const env = {
   mongoUri: process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/bus_gate',
   jwtSecret: process.env.JWT_SECRET,
   jwtExpires: process.env.JWT_EXPIRES_IN || '12h',
-  clientOrigins: (process.env.CLIENT_ORIGIN || 'http://localhost:5173').split(',').map((s) => s.trim()).filter(Boolean),
+  clientOrigins: (process.env.CLIENT_ORIGIN || 'http://localhost:5173,https://localhost:5173').split(',').map((s) => s.trim()).filter(Boolean),
   superAdmin: {
     name: process.env.SUPERADMIN_NAME || 'Super Admin',
     username: (process.env.SUPERADMIN_USERNAME || 'superadmin').toLowerCase(),
@@ -15,7 +16,7 @@ const env = {
 };
 
 if (!env.jwtSecret || env.jwtSecret.length < 32) {
-  throw new Error('JWT_SECRET must be set in server/.env and be at least 32 characters long.');
+  throw new Error('JWT_SECRET must be set in Back-end/.env (or environment variables) and be at least 32 characters long.');
 }
 
 module.exports = env;

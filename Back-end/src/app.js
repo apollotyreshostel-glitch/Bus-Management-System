@@ -1,3 +1,4 @@
+const mongoose = require('mongoose');
 const path = require('path');
 const fs = require('fs');
 const express = require('express');
@@ -20,7 +21,11 @@ app.use(
 app.use(cors({ origin: env.clientOrigins, credentials: false }));
 app.use(express.json({ limit: '200kb' }));
 
-app.get('/api/health', (req, res) => res.json({ status: 'ok', time: new Date().toISOString() }));
+const DB_STATES = { 0: 'disconnected', 1: 'connected', 2: 'connecting', 3: 'disconnecting' };
+app.get('/api/health', (req, res) => {
+  const dbState = DB_STATES[mongoose.connection.readyState] || 'unknown';
+  res.json({ status: 'ok', db: dbState, time: new Date().toISOString() });
+});
 app.use('/api/auth', require('./api/auth'));
 app.use('/api/users', require('./api/users'));
 app.use('/api/roles', require('./api/roles'));
