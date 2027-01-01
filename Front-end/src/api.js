@@ -1,6 +1,20 @@
 import axios from 'axios';
 
-const api = axios.create({ baseURL: '/api', timeout: 30000 });
+const DEFAULT_PROD_API_ORIGIN = 'https://bus-management-system-atm2.onrender.com';
+const rawOrigin = (import.meta.env.VITE_API_URL || (import.meta.env.PROD ? DEFAULT_PROD_API_ORIGIN : ''))
+  .trim()
+  .replace(/\/+$/, '');
+
+export const API_ORIGIN = rawOrigin.replace(/\/api$/, '');
+export const API_BASE_URL = API_ORIGIN ? `${API_ORIGIN}/api` : '/api';
+
+export function resolveAssetUrl(url) {
+  if (!url) return null;
+  if (/^(https?:|data:|blob:)/i.test(url)) return url;
+  return API_ORIGIN ? `${API_ORIGIN}${url.startsWith('/') ? '' : '/'}${url}` : url;
+}
+
+const api = axios.create({ baseURL: API_BASE_URL, timeout: 30000 });
 
 api.interceptors.request.use((config) => {
   const token = localStorage.getItem('token');

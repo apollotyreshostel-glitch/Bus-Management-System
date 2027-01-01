@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ImageUp, Save, Trash2, Palette, ShieldCheck, Clock, RotateCcw } from 'lucide-react';
 import toast from 'react-hot-toast';
-import api, { errMsg } from '../api';
+import api, { errMsg, resolveAssetUrl } from '../api';
 import { useSettings } from '../context/SettingsContext';
 import { useConfirm } from '../components/Confirm';
 import { Field, PageHeader, Spinner } from '../components/ui';
@@ -112,7 +112,7 @@ export default function Settings() {
         <div style={{ display: 'flex', gap: 20, alignItems: 'center', flexWrap: 'wrap' }}>
           <div className="logo-preview">
             {s.logoUrl ? (
-              <img src={s.logoUrl} alt="Company logo" />
+              <img src={resolveAssetUrl(s.logoUrl)} alt="Company logo" />
             ) : (
               <span className="muted" style={{ fontSize: 13 }}>No custom logo uploaded</span>
             )}

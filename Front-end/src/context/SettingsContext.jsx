@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState, useCallback } from 'react';
-import api from '../api';
+import api, { resolveAssetUrl } from '../api';
 
 const SettingsContext = createContext(null);
 export const useSettings = () => useContext(SettingsContext);
@@ -21,8 +21,9 @@ export function SettingsProvider({ children }) {
   const refresh = useCallback(async () => {
     try {
       const r = await api.get('/settings/public');
-      setSettings({ ...DEFAULTS, ...r.data });
-      applyTheme({ ...DEFAULTS, ...r.data });
+      const next = { ...DEFAULTS, ...r.data, logoUrl: resolveAssetUrl(r.data?.logoUrl) };
+      setSettings(next);
+      applyTheme(next);
     } catch { applyTheme(DEFAULTS); }
   }, []);
 
