@@ -41,6 +41,8 @@ app.get('/api/health', (req, res) => {
   res.json({ status: 'ok', db: dbState, time: new Date().toISOString() });
 });
 app.use('/api/auth', require('./api/auth'));
+app.use('/api/super-admins', require('./api/superAdmins'));
+app.use('/api/imports', require('./api/imports'));
 app.use('/api/users', require('./api/users'));
 app.use('/api/roles', require('./api/roles'));
 app.use('/api/buses', require('./api/buses'));

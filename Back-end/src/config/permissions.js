@@ -92,6 +92,14 @@ const PERMISSION_GROUPS = [
     ],
   },
   {
+    module: 'Bulk Import',
+    label: 'Bulk Data Upload',
+    permissions: [
+      { key: 'import.view', label: 'View Import History', desc: 'View Excel validation and import batch history' },
+      { key: 'import.upload', label: 'Upload Bulk Data', desc: 'Upload and import daily/monthly transport Excel files' },
+    ],
+  },
+  {
     module: 'Activity Logs',
     label: 'Activity Logs',
     permissions: [
@@ -123,6 +131,7 @@ const DEFAULT_ROLE_PERMISSIONS = {
     'shifts.view', 'shifts.add', 'shifts.edit',
     'transactions.view', 'transactions.correct',
     'reports.view', 'reports.download_excel', 'reports.download_pdf',
+    'import.view', 'import.upload',
     'users.view', 'users.add', 'users.edit', 'users.assign_roles',
     'roles.view',
     'logs.view',

@@ -46,11 +46,10 @@ function RouteForm({ item, onClose, onSaved }) {
             placeholder="e.g. Main Plant - North Campus" 
           />
         </Field>
-        <Field label="Route Code (Unique)" hint="Short code used in reports" required>
+        <Field label="Route Code (Optional)" hint="Short unique code if used in reports">
           <input 
             value={f.code} 
             onChange={(e) => setF({ ...f, code: e.target.value.toUpperCase() })} 
-            required 
             maxLength={20} 
             placeholder="e.g. R-01" 
             style={{ textTransform: 'uppercase', fontWeight: 700 }} 

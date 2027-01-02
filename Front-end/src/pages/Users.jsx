@@ -66,7 +66,7 @@ function UserForm({ item, rolesList, isSuper, onClose, onSaved }) {
             <select value={f.role} onChange={(e) => setF({ ...f, role: e.target.value })}>
               {rolesList && rolesList.length > 0 ? (
                 rolesList
-                  .filter((r) => isSuper || r.slug !== 'SUPER_ADMIN')
+                  .filter((r) => r.slug !== 'SUPER_ADMIN')
                   .map((r) => (
                     <option key={r.slug} value={r.slug}>
                       {r.name}
@@ -76,7 +76,6 @@ function UserForm({ item, rolesList, isSuper, onClose, onSaved }) {
                 <>
                   <option value="SECURITY">Gate Security</option>
                   <option value="ADMIN">Operations Admin</option>
-                  {isSuper && <option value="SUPER_ADMIN">Super Admin</option>}
                 </>
               )}
             </select>

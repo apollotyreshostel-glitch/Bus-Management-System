@@ -21,9 +21,11 @@ const env = {
   jwtExpires: process.env.JWT_EXPIRES_IN || '12h',
   clientOrigins: mergedOrigins,
   superAdmin: {
-    name: process.env.SUPERADMIN_NAME || 'Super Admin',
-    username: (process.env.SUPERADMIN_USERNAME || 'superadmin').toLowerCase(),
-    password: process.env.SUPERADMIN_PASSWORD,
+    id: (process.env.SUPERADMIN_ID || '').trim().toUpperCase() || undefined,
+    name: (process.env.SUPERADMIN_NAME || '').trim() || undefined,
+    username: (process.env.SUPERADMIN_USERNAME || '').trim().toLowerCase() || undefined,
+    email: (process.env.SUPERADMIN_EMAIL || '').trim().toLowerCase() || undefined,
+    password: process.env.SUPERADMIN_PASSWORD || undefined,
   },
 };
 

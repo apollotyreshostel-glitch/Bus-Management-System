@@ -5,15 +5,18 @@ An enterprise-grade Bus Management and Gate Entry Tracking Web Application desig
 
 ---
 
-## 1. Default Login Accounts
+## 1. Accounts & Super Admin Initialization
 
-The database is seeded with three default role-based accounts (passwords hashed using `bcrypt`):
+Super Admin accounts are stored in the dedicated MongoDB `superadmins` collection (`superAdminId`, `name`, `email`, `username`, bcrypt `passwordHash`, `role: SUPER_ADMIN`, `isActive`, timestamps). **No passwords are hardcoded in source code.**
 
-| Role | Username | Password | Access Level |
-| :--- | :--- | :--- | :--- |
-| **Super Admin** | `superadmin` | `superadmin123` | Complete system access: Fleet, Routes, Shifts, Users, Settings, Reports, Scanner |
-| **Operations Admin** | `admin` | `admin123` | Fleet management, transactions ledger, routes & shifts view, reports & exports |
-| **Gate Security** | `security` | `security123` | Gate console, live QR camera scanner, manual bus search, passenger headcount logging |
+Configure initial account variables in `Back-end/.env` (or Render Environment Variables) before first startup:
+
+- `SUPERADMIN_ID` (optional, defaults to `SA-0001`)
+- `SUPERADMIN_NAME`
+- `SUPERADMIN_USERNAME`
+- `SUPERADMIN_EMAIL`
+- `SUPERADMIN_PASSWORD` (change after first login)
+- Optional: `ADMIN_PASSWORD`, `SECURITY_PASSWORD` for initial non-Super-Admin accounts.
 
 ---
 

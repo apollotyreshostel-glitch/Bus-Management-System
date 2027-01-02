@@ -66,8 +66,10 @@ export default function App() {
         <Route path="/buses" element={<Navigate to="/admin?tab=buses" replace />} />
         <Route path="/routes" element={<Navigate to="/admin?tab=routes" replace />} />
         <Route path="/shifts" element={<Navigate to="/admin?tab=shifts" replace />} />
+        <Route path="/bulk-upload" element={<Guard roles={[SA, AD]} permission="import.view"><Navigate to="/admin?tab=bulk-upload" replace /></Guard>} />
         <Route path="/transactions" element={<Navigate to="/admin?tab=transactions" replace />} />
         <Route path="/users" element={<Navigate to="/admin?tab=users" replace />} />
+        <Route path="/super-admins" element={<Guard roles={[SA]}><Navigate to="/admin?tab=super-admins" replace /></Guard>} />
         <Route path="/roles" element={<Navigate to="/admin?tab=roles" replace />} />
         <Route path="/logs" element={<Navigate to="/admin?tab=logs" replace />} />
         <Route path="/settings" element={<Navigate to="/admin?tab=settings" replace />} />

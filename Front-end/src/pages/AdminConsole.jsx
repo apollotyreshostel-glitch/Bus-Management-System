@@ -7,7 +7,9 @@ import {
   ArrowLeftRight, 
   Users, 
   Shield, 
+  ShieldCheck,
   ScrollText, 
+  Upload,
   Settings as SettingsIcon 
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
@@ -15,17 +17,21 @@ import Buses from './Buses';
 import Routes_ from './RoutesPage';
 import Shifts from './Shifts';
 import Transactions from './Transactions';
+import BulkUpload from './BulkUpload';
 import UsersPage from './Users';
+import SuperAdmins from './SuperAdmins';
 import Roles from './Roles';
 import Logs from './Logs';
 import Settings from './Settings';
 
 const TABS = [
-  { id: 'buses', label: 'Buses', icon: Bus, component: Buses, permission: 'buses.view' },
+  { id: 'buses', label: 'Vehicles', icon: Bus, component: Buses, permission: 'buses.view' },
   { id: 'routes', label: 'Routes', icon: RouteIcon, component: Routes_, permission: 'routes.view' },
   { id: 'shifts', label: 'Shifts', icon: Clock, component: Shifts, permission: 'shifts.view' },
+  { id: 'bulk-upload', label: 'Bulk Upload', icon: Upload, component: BulkUpload, permission: 'import.view' },
   { id: 'transactions', label: 'Transactions', icon: ArrowLeftRight, component: Transactions, permission: 'transactions.view' },
   { id: 'users', label: 'Users', icon: Users, component: UsersPage, permission: 'users.view' },
+  { id: 'super-admins', label: 'Super Admins', icon: ShieldCheck, component: SuperAdmins, superOnly: true },
   { id: 'roles', label: 'Roles', icon: Shield, component: Roles, permission: 'roles.view', superOnly: true },
   { id: 'logs', label: 'Activity Logs', icon: ScrollText, component: Logs, permission: 'logs.view' },
   { id: 'settings', label: 'Settings', icon: SettingsIcon, component: Settings, permission: 'settings.view', superOnly: true },

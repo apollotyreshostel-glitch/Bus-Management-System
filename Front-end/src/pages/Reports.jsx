@@ -14,9 +14,12 @@ import toast from 'react-hot-toast';
 import api, { downloadFile, errMsg } from '../api';
 import { useSettings } from '../context/SettingsContext';
 import { Empty, Field, PageHeader, TableSkeleton } from '../components/ui';
+import { VehicleVerificationPanel, ConsolidatedMisPanel } from '../components/MisReportsPanel';
 import { daysAgoStr, todayStr } from '../utils/format';
 
 const REPORT_TYPES = [
+  ['consolidated-mis', 'Consolidated Transport Report'],
+  ['vehicle-verification', 'Vehicle Verification Report'],
   ['shift-wise-movement', 'Shift-wise Bus Movement'],
   ['capacity', 'Bus Capacity Report'],
   ['daily', 'Daily Bus Movement'],
@@ -33,7 +36,8 @@ export default function Reports() {
   const { settings } = useSettings();
   const tz = settings?.timezone || 'Asia/Kolkata';
 
-  const [type, setType] = useState('shift-wise-movement');
+  const [type, setType] = useState('consolidated-mis');
+  const [vehicleTypes, setVehicleTypes] = useState(['Bus', 'Mini Bus', 'Van']);
   const [f, setF] = useState({ 
     date: todayStr(tz),
     from: daysAgoStr(6, tz), 
@@ -53,12 +57,14 @@ export default function Reports() {
     Promise.all([
       api.get('/buses'), 
       api.get('/routes'), 
-      api.get('/shifts')
-    ]).then(([b, r, s]) => {
+      api.get('/shifts'),
+      api.get('/buses/types').catch(() => ({ data: { items: ['Bus', 'Mini Bus', 'Van'] } })),
+    ]).then(([b, r, s, t]) => {
       const buses = b.data.items || [];
       const routes = r.data.items || [];
       const shifts = s.data.items || [];
       setMeta({ buses, routes, shifts });
+      setVehicleTypes(t.data.items || ['Bus', 'Mini Bus', 'Van']);
       // Pre-select all shifts for shift-wise-movement
       setSelectedShifts(shifts.map((x) => x._id));
     }).catch(() => {});
@@ -73,6 +79,7 @@ export default function Reports() {
   }, [f, type, selectedShifts]);
 
   const run = useCallback(async () => {
+    if (type === 'consolidated-mis' || type === 'vehicle-verification') return;
     setLoading(true);
     try { 
       const r = await api.get(`/reports/${type}`, { params: params() }); 
@@ -139,22 +146,27 @@ export default function Reports() {
   const isShiftWiseMovement = type === 'shift-wise-movement';
   const isCapacity = type === 'capacity';
   const isDateless = type === 'inside' || isCapacity;
+  const isNewMis = type === 'consolidated-mis' || type === 'vehicle-verification';
 
   return (
     <>
       <PageHeader 
         title="Reports" 
-        subtitle="Transport operations and audit reports"
+        subtitle="Transport operations, verification, and MIS reports"
       >
-        <button className="btn btn-primary" onClick={downloadExcelReport} title="Download Excel Spreadsheet">
-          <FileSpreadsheet size={16} /> Download Excel
-        </button>
-        <button className="btn" onClick={() => exportAs('pdf')} title="Download PDF Document">
-          <FileText size={16} style={{ color: '#EF4444' }} /> Export PDF
-        </button>
-        <button className="btn" onClick={() => window.print()} title="Print Report">
-          <Printer size={16} /> Print
-        </button>
+        {!isNewMis && (
+          <>
+            <button className="btn btn-primary" onClick={downloadExcelReport} title="Download Excel Spreadsheet">
+              <FileSpreadsheet size={16} /> Download Excel
+            </button>
+            <button className="btn" onClick={() => exportAs('pdf')} title="Download PDF Document">
+              <FileText size={16} style={{ color: '#EF4444' }} /> Export PDF
+            </button>
+            <button className="btn" onClick={() => window.print()} title="Print Report">
+              <Printer size={16} /> Print
+            </button>
+          </>
+        )}
       </PageHeader>
 
       {/* REPORT TYPE SELECTOR TABS */}
@@ -170,6 +182,13 @@ export default function Reports() {
         ))}
       </div>
 
+      {/* NEW PRODUCTION MIS REPORTS */}
+      {type === 'consolidated-mis' ? (
+        <ConsolidatedMisPanel meta={meta} vehicleTypes={vehicleTypes} tz={tz} />
+      ) : type === 'vehicle-verification' ? (
+        <VehicleVerificationPanel meta={meta} vehicleTypes={vehicleTypes} tz={tz} />
+      ) : (
+      <>
       {/* FILTER TOOLBAR */}
       <div className="card" style={{ marginBottom: 20 }}>
         <div className="toolbar" style={{ alignItems: 'flex-end', margin: 0 }}>
@@ -463,6 +482,8 @@ export default function Reports() {
           </>
         )}
       </div>
+      </>
+      )}
     </>
   );
 }

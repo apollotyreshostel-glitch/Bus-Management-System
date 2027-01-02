@@ -7,6 +7,7 @@ const { ROLES } = require('../config/constants');
 const { authenticate, authorize } = require('../middleware/auth');
 const { now, dayKey, hourKey, fmt } = require('../utils/time');
 const { routeMap, newAcc, addTxn, round, loadTxns } = require('../services/stats');
+const { loadUnifiedTrips, classifyVehicleType, round1, round2 } = require('../services/misReports');
 
 const router = express.Router();
 router.use(authenticate);
@@ -241,6 +242,122 @@ router.get(
       shiftUsage: [...shifts.values()].sort((a, b) => b.movements - a.movements),
       recent,
       days,
+    });
+  })
+);
+
+// Unified MIS Dashboard Analytics (combines validated Excel TripRecords + live QR gate scans)
+router.get(
+  '/mis',
+  authorize(ROLES.SUPER_ADMIN, ROLES.ADMIN),
+  asyncHandler(async (req, res) => {
+    const s = await Setting.get();
+    const tz = s.timezone || 'Asia/Kolkata';
+    const { trips, from, to, shifts } = await loadUnifiedTrips(req.query, s);
+
+    // Distinct vehicle set and vehicle type distribution across period
+    const vehicleTypeMap = new Map(); // vehicleKey -> typeLabel
+    const dsMap = new Map(); // date|shift -> distinct vehicles & headcounts
+    const dailyMap = new Map(); // date -> { date, vehiclesSet, shiftCounts, km, inCount, outCount }
+    const shiftAgg = new Map(); // shiftName -> { shift, IN, OUT, vehiclesSet }
+    let totalKm = 0;
+    let totalIn = 0;
+    let totalOut = 0;
+
+    for (const t of trips) {
+      totalKm += t.tripKm;
+      totalIn += t.inCount;
+      totalOut += t.outCount;
+      const typeLabel = t.vehicleType || 'Not Set';
+      if (!vehicleTypeMap.has(t.vehicleKey)) vehicleTypeMap.set(t.vehicleKey, typeLabel);
+
+      if (!dailyMap.has(t.tripDate)) {
+        dailyMap.set(t.tripDate, {
+          iso: t.tripDate,
+          date: t.dateDisplay.slice(0, 5), // dd-MM
+          vehicles: new Set(),
+          shiftVehicles: new Map(),
+          km: 0,
+          inCount: 0,
+          outCount: 0,
+        });
+      }
+      const dm = dailyMap.get(t.tripDate);
+      dm.vehicles.add(t.vehicleKey);
+      if (!dm.shiftVehicles.has(t.shiftName)) dm.shiftVehicles.set(t.shiftName, new Set());
+      dm.shiftVehicles.get(t.shiftName).add(t.vehicleKey);
+      dm.km += t.tripKm;
+      dm.inCount += t.inCount;
+      dm.outCount += t.outCount;
+
+      const dsKey = `${t.tripDate}|${t.shiftId || t.shiftName}`;
+      if (!dsMap.has(dsKey)) dsMap.set(dsKey, { vehicles: new Map(), inCount: 0 });
+      const ds = dsMap.get(dsKey);
+      if (!ds.vehicles.has(t.vehicleKey)) ds.vehicles.set(t.vehicleKey, t.seatCapacity || 0);
+      ds.inCount += t.inCount;
+
+      if (!shiftAgg.has(t.shiftName)) shiftAgg.set(t.shiftName, { shift: t.shiftName, IN: 0, OUT: 0, vehicles: new Set() });
+      const sa = shiftAgg.get(t.shiftName);
+      sa.IN += t.inCount;
+      sa.OUT += t.outCount;
+      sa.vehicles.add(t.vehicleKey);
+    }
+
+    let totalSeatCapacity = 0;
+    let totalSeatsUtilised = 0;
+    for (const ds of dsMap.values()) {
+      for (const cap of ds.vehicles.values()) totalSeatCapacity += cap;
+      totalSeatsUtilised += ds.inCount;
+    }
+    const avgUtilisationPct = totalSeatCapacity > 0 ? round1((totalSeatsUtilised / totalSeatCapacity) * 100) : 0;
+
+    // 1. Vehicle Type Distribution (Donut)
+    const typeCounts = new Map();
+    for (const label of vehicleTypeMap.values()) typeCounts.set(label, (typeCounts.get(label) || 0) + 1);
+    const vehicleTypeDistribution = [...typeCounts.entries()].map(([name, value]) => ({ name, value }));
+
+    // 2. Daily Vehicle Count (Bar) & Daily KM Trend (Line) & Shift-wise stacked bar
+    const shiftNames = [...shiftAgg.keys()].sort();
+    const sortedDays = [...dailyMap.values()].sort((a, b) => a.iso.localeCompare(b.iso));
+    const dailyVehicleCount = sortedDays.map((d) => ({ date: d.date, vehicles: d.vehicles.size }));
+    const dailyKmTrend = sortedDays.map((d) => ({ date: d.date, km: round2(d.km) }));
+    const shiftStackedDaily = sortedDays.map((d) => {
+      const row = { date: d.date };
+      for (const sn of shiftNames) row[sn] = d.shiftVehicles.get(sn)?.size || 0;
+      return row;
+    });
+
+    // 3. Shift-wise Headcount (Bar)
+    const shiftHeadcount = [...shiftAgg.values()]
+      .sort((a, b) => a.shift.localeCompare(b.shift))
+      .map((sh) => ({ shift: sh.shift, IN: sh.IN, OUT: sh.OUT, vehicles: sh.vehicles.size }));
+
+    res.json({
+      from,
+      to,
+      kpis: {
+        totalVehicles: vehicleTypeMap.size,
+        totalTrips: trips.length,
+        totalKm: round2(totalKm),
+        totalInHeadcount: totalIn,
+        totalOutHeadcount: totalOut,
+        totalSeatCapacity,
+        seatsUtilised: totalSeatsUtilised,
+        availableSeats: totalSeatCapacity - totalSeatsUtilised,
+        avgUtilisationPct,
+        isOverCapacity: totalSeatCapacity > 0 && totalSeatsUtilised > totalSeatCapacity,
+      },
+      charts: {
+        dailyVehicleCount,
+        shiftStackedDaily,
+        shiftNames,
+        vehicleTypeDistribution,
+        shiftHeadcount,
+        dailyKmTrend,
+      },
+      availableShifts: shifts.map((sh) => ({ _id: sh._id, name: sh.name })),
+      generatedAt: new Date(),
+      timezone: tz,
     });
   })
 );

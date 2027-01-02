@@ -19,7 +19,7 @@ export default function Login() {
   const submit = async (e) => {
     if (e) e.preventDefault();
     if (!username.trim() || !password) {
-      setError('Please enter both username and password');
+      setError('Please enter both username/email and password');
       return;
     }
     setError('');
@@ -31,12 +31,6 @@ export default function Login() {
     } finally {
       setBusy(false);
     }
-  };
-
-  const fillAccount = (u, p) => {
-    setUsername(u);
-    setPassword(p);
-    setError('');
   };
 
   return (
@@ -261,74 +255,22 @@ export default function Login() {
                 </div>
               </div>
 
-              <div className="login-options-row">
-                <label className="check" style={{ margin: 0 }}>
-                  <input
-                    type="checkbox"
-                    checked={remember}
-                    onChange={(e) => setRemember(e.target.checked)}
-                  />
-                  <span>Remember me</span>
-                </label>
-                <span
-                  className="forgot-pw-link"
-                  onClick={() => setShowHelpModal(true)}
-                  role="button"
-                  tabIndex={0}
-                >
-                  Forgot password?
-                </span>
-              </div>
-
               <button
                 type="submit"
                 className="btn btn-primary btn-lg"
+                style={{ marginTop: 22 }}
                 disabled={busy}
               >
                 {busy ? (
                   <>
                     <Loader2 className="spin" size={20} />
-                    <span>Signing in to Dashboard…</span>
+                    <span>Signing in…</span>
                   </>
                 ) : (
-                  'Sign In to Dashboard'
+                  'Sign In'
                 )}
               </button>
             </form>
-
-            {/* Default Login Accounts Quick-Select for Easy Testing */}
-            <div className="quick-accounts-box">
-              <div className="quick-accounts-label">
-                <HelpCircle size={14} />
-                Default System Accounts (Click to Fill):
-              </div>
-              <div className="quick-accounts-chips">
-                <button
-                  type="button"
-                  className="account-chip"
-                  onClick={() => fillAccount('superadmin', 'superadmin123')}
-                  title="Click to fill Super Admin credentials"
-                >
-                  👑 <b>Super Admin</b>
-                </button>
-                <button
-                  type="button"
-                  className="account-chip"
-                  onClick={() => fillAccount('admin', 'admin123')}
-                  title="Click to fill Admin credentials"
-                >
-                  💼 <b>Admin</b>
-                </button>
-                <button
-                  type="button"
-                  className="account-chip"
-                  onClick={() => fillAccount('security', 'security123')}
-                  title="Click to fill Security credentials"
-                >
-                  🛡️ <b>Security</b>
-                </button>
-              </div>
-            </div>
           </div>
         </div>
       </div>
@@ -338,14 +280,14 @@ export default function Login() {
         <Modal title="Password Assistance" onClose={() => setShowHelpModal(false)} small>
           <div style={{ padding: '8px 0' }}>
             <p style={{ lineHeight: 1.6, color: 'var(--text-main)' }}>
-              For enterprise security, passwords are encrypted and cannot be retrieved in plain text.
+              For enterprise security, passwords are hashed and cannot be retrieved in plain text.
             </p>
             <div style={{ background: 'var(--primary-soft)', border: '1px solid var(--primary-tint)', borderRadius: 10, padding: 14, margin: '14px 0', fontSize: 13.5 }}>
               <b>How to reset your access:</b>
               <ul style={{ margin: '8px 0 0', paddingLeft: 20 }}>
-                <li>Contact the <b>Super Admin</b> directly.</li>
-                <li>The Super Admin can issue a new password via <b>Users &gt; Reset Password</b>.</li>
-                <li>Default accounts are pre-seeded with documentation credentials.</li>
+                <li>Contact an active <b>Super Admin</b> directly.</li>
+                <li>The Super Admin can reset your password via <b>Admin Console &gt; Users</b> or <b>Super Admins</b>.</li>
+                <li>If no Super Admin can sign in, contact your system administrator to run a secure password reset on the server.</li>
               </ul>
             </div>
             <div className="modal-actions">

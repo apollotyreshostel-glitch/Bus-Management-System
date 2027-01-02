@@ -29,7 +29,7 @@ router.post(
   asyncHandler(async (req, res) => {
     const r = await RouteModel.create({
       name: v.str(req.body.name, 'Route name', { max: 80 }),
-      code: v.str(req.body.code, 'Route code', { max: 20 }),
+      code: v.str(req.body.code, 'Route code', { required: false, max: 20 }) || undefined,
       distanceKm: v.num(req.body.distanceKm, 'Distance (km)', { min: 0, max: 5000 }),
       isActive: req.body.isActive === undefined ? true : v.bool(req.body.isActive),
     });
@@ -46,7 +46,9 @@ router.put(
     if (!r) throw new ApiError(404, 'Route not found');
     const before = snap(r);
     if (req.body.name !== undefined) r.name = v.str(req.body.name, 'Route name', { max: 80 });
-    if (req.body.code !== undefined) r.code = v.str(req.body.code, 'Route code', { max: 20 });
+    if (req.body.code !== undefined) {
+      r.code = v.str(req.body.code, 'Route code', { required: false, max: 20 }) || undefined;
+    }
     if (req.body.distanceKm !== undefined) r.distanceKm = v.num(req.body.distanceKm, 'Distance (km)', { min: 0, max: 5000 });
     if (req.body.isActive !== undefined) r.isActive = v.bool(req.body.isActive);
     await r.save();

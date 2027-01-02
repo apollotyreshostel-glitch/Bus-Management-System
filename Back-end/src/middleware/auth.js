@@ -1,6 +1,7 @@
 const jwt = require('jsonwebtoken');
 const env = require('../config/env');
 const User = require('../models/User');
+const SuperAdmin = require('../models/SuperAdmin');
 const ApiError = require('../utils/ApiError');
 const asyncHandler = require('../utils/asyncHandler');
 const { getRolePermissions, userHasPermission } = require('../services/roleService');
@@ -15,18 +16,32 @@ const authenticate = asyncHandler(async (req, res, next) => {
   } catch {
     throw new ApiError(401, 'Session expired or invalid. Please sign in again.');
   }
-  const user = await User.findById(payload.sub).populate('roleRef');
-  if (!user || !user.isActive || user.tokenVersion !== payload.tv) {
+
+  let account = null;
+  let authKind = 'user';
+
+  if (payload.kind === 'superadmin') {
+    account = await SuperAdmin.findById(payload.sub);
+    authKind = 'superadmin';
+  } else {
+    account = await User.findById(payload.sub).populate('roleRef');
+    authKind = 'user';
+  }
+
+  if (!account || !account.isActive || account.tokenVersion !== payload.tv) {
     throw new ApiError(401, 'Session expired or invalid. Please sign in again.');
   }
 
-  // Load live permissions for this user
-  const permissions = await getRolePermissions(user.role);
-  
-  // Attach user with permissions to request
-  const userObj = user.toObject();
+  // Load live permissions for this account
+  const permissions = await getRolePermissions(account.role);
+
+  const userObj = account.toJSON ? account.toJSON() : account.toObject();
+  delete userObj.passwordHash;
+  delete userObj.tokenVersion;
   userObj.permissions = permissions;
+
   req.user = userObj;
+  req.authKind = authKind;
   next();
 });
 
@@ -40,9 +55,7 @@ const authorize = (...rolesOrPermissions) => (req, res, next) => {
   if (req.user.role === 'SUPER_ADMIN') return next();
 
   const allowed = rolesOrPermissions.some((item) => {
-    // Role match
     if (req.user.role === item) return true;
-    // Permission match
     if (userHasPermission(req.user, item)) return true;
     return false;
   });
@@ -51,6 +64,17 @@ const authorize = (...rolesOrPermissions) => (req, res, next) => {
     return next(new ApiError(403, 'You do not have permission to perform this action'));
   }
 
+  next();
+};
+
+/**
+ * Strict Super Admin guard: only authenticated accounts from the SuperAdmin collection
+ */
+const requireSuperAdmin = (req, res, next) => {
+  if (!req.user) return next(new ApiError(401, 'Authentication required'));
+  if (req.user.role !== 'SUPER_ADMIN' || req.authKind !== 'superadmin') {
+    return next(new ApiError(403, 'Access denied. Super Admin authorization required.'));
+  }
   next();
 };
 
@@ -68,7 +92,13 @@ const requirePermission = (...permissionKeys) => (req, res, next) => {
   next();
 };
 
-const signToken = (user) =>
-  jwt.sign({ sub: String(user._id), role: user.role, tv: user.tokenVersion }, env.jwtSecret, { expiresIn: env.jwtExpires });
+const signToken = (account, kind) => {
+  const resolvedKind = kind || (account.role === 'SUPER_ADMIN' && account.superAdminId ? 'superadmin' : 'user');
+  return jwt.sign(
+    { sub: String(account._id), role: account.role, tv: account.tokenVersion, kind: resolvedKind },
+    env.jwtSecret,
+    { expiresIn: env.jwtExpires }
+  );
+};
 
-module.exports = { authenticate, authorize, requirePermission, signToken, userHasPermission };
+module.exports = { authenticate, authorize, requireSuperAdmin, requirePermission, signToken, userHasPermission };

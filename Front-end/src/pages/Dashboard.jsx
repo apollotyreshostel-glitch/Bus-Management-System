@@ -39,6 +39,7 @@ import api, { errMsg } from '../api';
 import { useAuth } from '../context/AuthContext';
 import { useSettings } from '../context/SettingsContext';
 import { downloadDashboardPptx } from '../utils/dashboardPptx';
+import MisDashboardSection from '../components/MisDashboardSection';
 import { 
   Empty, 
   PageHeader, 
@@ -382,7 +383,8 @@ function DashboardCharts({ an, capacity }) {
 /* ==========================================================================
    1. SUPER ADMIN DASHBOARD
    ========================================================================== */
-function SuperAdminDashboard({ sum, live, an, updated, tz, q, setQ, status, setStatus, refreshAll, handleDownloadPpt }) {
+function SuperAdminDashboard({ sum, live, an, updated, tz, q, setQ, status, setStatus, refreshAll, handleDownloadPpt, profile }) {
+  const navigate = useNavigate();
   return (
     <>
       <PageHeader 
@@ -396,6 +398,60 @@ function SuperAdminDashboard({ sum, live, an, updated, tz, q, setQ, status, setS
           <RefreshCw size={15} /> Refresh
         </button>
       </PageHeader>
+
+      {/* SUPER ADMIN PROFILE FROM DATABASE */}
+      {profile && (
+        <div
+          className="card"
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: 12,
+            marginBottom: 16,
+            padding: '14px 18px',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+            <div
+              style={{
+                width: 40,
+                height: 40,
+                borderRadius: 10,
+                background: 'var(--primary-soft)',
+                color: 'var(--primary)',
+                display: 'grid',
+                placeItems: 'center',
+              }}
+            >
+              <ShieldCheck size={20} />
+            </div>
+            <div>
+              <div style={{ fontWeight: 700, fontSize: 14.5, color: 'var(--text-dark)' }}>
+                {profile.name}
+                <span className="muted" style={{ fontWeight: 500, fontSize: 12.5, marginLeft: 8 }}>
+                  ({profile.superAdminId})
+                </span>
+              </div>
+              <div className="muted" style={{ fontSize: 12.5 }}>
+                {profile.email}
+                {profile.mustChangePassword && (
+                  <span style={{ color: '#b45309', fontWeight: 600, marginLeft: 10 }}>
+                    • Please change your initial password
+                  </span>
+                )}
+              </div>
+            </div>
+          </div>
+          <button className="btn btn-sm" onClick={() => navigate('/admin?tab=super-admins')}>
+            Manage Super Admins <ArrowRight size={14} />
+          </button>
+        </div>
+      )}
+
+      {/* 8 MIS KPI CARDS & 6 MIS CHARTS (FROM IMPORTED + LIVE DB RECORDS) */}
+      <MisDashboardSection />
 
       {/* 8 KPI CARDS */}
       <KpiCards sum={sum} />
@@ -489,6 +545,9 @@ function AdminDashboard({ sum, live, an, updated, tz, q, setQ, status, setStatus
           <RefreshCw size={15} /> Refresh
         </button>
       </PageHeader>
+
+      {/* 8 MIS KPI CARDS & 6 MIS CHARTS (FROM IMPORTED + LIVE DB RECORDS) */}
+      <MisDashboardSection />
 
       {/* 8 KPI CARDS */}
       <KpiCards sum={sum} />
@@ -721,10 +780,18 @@ export default function Dashboard() {
   const [q, setQ] = useState('');
   const [status, setStatus] = useState('');
   const [downloadingPpt, setDownloadingPpt] = useState(false);
+  const [saProfile, setSaProfile] = useState(null);
 
   const isSuper = user?.role === 'SUPER_ADMIN';
   const isAdmin = user?.role === 'ADMIN';
   const isSecurity = user?.role === 'SECURITY';
+
+  useEffect(() => {
+    if (!isSuper) return;
+    api.get('/super-admins/me')
+      .then((r) => setSaProfile(r.data.superAdmin))
+      .catch(() => {});
+  }, [isSuper]);
 
   const loadSummary = useCallback(async () => {
     try {
@@ -829,6 +896,7 @@ export default function Dashboard() {
       setStatus={setStatus}
       refreshAll={refreshAll}
       handleDownloadPpt={handleDownloadPpt}
+      profile={saProfile}
     />
   );
 }

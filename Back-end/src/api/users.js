@@ -1,6 +1,7 @@
 const express = require('express');
 const bcrypt = require('bcryptjs');
 const User = require('../models/User');
+const SuperAdmin = require('../models/SuperAdmin');
 const Role = require('../models/Role');
 const BusTransaction = require('../models/BusTransaction');
 const ApiError = require('../utils/ApiError');
@@ -24,9 +25,11 @@ router.get(
   '/',
   authorize(ROLES.SUPER_ADMIN, 'users.view'),
   asyncHandler(async (req, res) => {
-    const q = {};
-    if (req.user.role === ROLES.ADMIN) q.role = { $ne: ROLES.SUPER_ADMIN };
-    if (req.query.role) q.role = String(req.query.role).toUpperCase();
+    const q = { role: { $ne: ROLES.SUPER_ADMIN } };
+    if (req.query.role) {
+      const requestedRole = String(req.query.role).toUpperCase();
+      q.role = requestedRole === ROLES.SUPER_ADMIN ? '__BLOCKED__' : requestedRole;
+    }
     if (req.query.q) {
       const rx = new RegExp(v.escapeRegex(String(req.query.q).slice(0, 50)), 'i');
       q.$or = [{ name: rx }, { username: rx }];
@@ -48,9 +51,13 @@ router.post(
     const validSlugs = await getValidRoleSlugs();
     if (!validSlugs.has(targetRole)) throw new ApiError(400, 'Invalid or inactive role');
 
-    // Prevent non-superadmins from assigning SUPER_ADMIN
-    if (targetRole === ROLES.SUPER_ADMIN && req.user.role !== ROLES.SUPER_ADMIN) {
-      throw new ApiError(403, 'Only Super Admin can create Super Admin accounts');
+    // Super Admin accounts are managed exclusively via /api/super-admins
+    if (targetRole === ROLES.SUPER_ADMIN) {
+      throw new ApiError(403, 'Super Admin accounts must be created via the Super Admin Management API (/api/super-admins)');
+    }
+
+    if (await SuperAdmin.exists({ username })) {
+      throw new ApiError(409, 'Username is already taken');
     }
 
     v.password(req.body.password);
@@ -81,8 +88,8 @@ router.put(
       const targetRole = String(req.body.role).toUpperCase();
       const validSlugs = await getValidRoleSlugs();
       if (!validSlugs.has(targetRole)) throw new ApiError(400, 'Invalid or inactive role');
-      if (targetRole === ROLES.SUPER_ADMIN && req.user.role !== ROLES.SUPER_ADMIN) {
-        throw new ApiError(403, 'Only Super Admin can assign the Super Admin role');
+      if (targetRole === ROLES.SUPER_ADMIN) {
+        throw new ApiError(403, 'Super Admin role cannot be assigned via /api/users. Use /api/super-admins.');
       }
       if (isSelf && targetRole !== user.role) throw new ApiError(400, 'You cannot change your own role');
       user.role = targetRole;

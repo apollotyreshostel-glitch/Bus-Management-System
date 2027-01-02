@@ -3,19 +3,23 @@ const bcrypt = require('bcryptjs');
 const env = require('./config/env');
 const app = require('./app');
 const User = require('./models/User');
+const SuperAdmin = require('./models/SuperAdmin');
 const Bus = require('./models/Bus');
 const BusTransaction = require('./models/BusTransaction');
 const RouteModel = require('./models/Route');
 const Shift = require('./models/Shift');
 const Setting = require('./models/Setting');
 const Role = require('./models/Role');
+const TripRecord = require('./models/TripRecord');
+const ImportBatch = require('./models/ImportBatch');
 const { ROLES } = require('./config/constants');
-const { seedUsers, seedMasterData } = require('./scripts/seed');
+const { seedSuperAdmin, seedUsers, seedMasterData } = require('./scripts/seed');
 const { initDefaultRoles } = require('./services/roleService');
 
 async function bootstrap() {
   await initDefaultRoles();
   await seedMasterData();
+  await seedSuperAdmin();
   await seedUsers();
 }
 
@@ -26,7 +30,7 @@ async function start() {
   mongoose.connection.on('reconnected', () => console.log('[MongoDB] Reconnected'));
   await mongoose.connect(env.mongoUri, { serverSelectionTimeoutMS: 5000 });
   console.log('MongoDB connected');
-  await Promise.all([User, Bus, BusTransaction, RouteModel, Shift, Setting, Role].map((m) => m.syncIndexes()));
+  await Promise.all([SuperAdmin, User, Bus, BusTransaction, RouteModel, Shift, Setting, Role, TripRecord, ImportBatch].map((m) => m.syncIndexes()));
   await bootstrap();
   const server = app.listen(env.port, () => console.log(`API listening on http://localhost:${env.port}`));
   server.on('error', (err) => {

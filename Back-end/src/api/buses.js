@@ -20,7 +20,7 @@ const QR_PREFIX = 'BUSGATE:';
 const newQrId = () => crypto.randomBytes(12).toString('base64url');
 const payload = (qrId) => QR_PREFIX + qrId;
 const qrOpts = { errorCorrectionLevel: 'H', margin: 2, width: 600, color: { dark: '#1f1147', light: '#ffffff' } };
-const snap = (b) => ({ regNo: b.regNo, name: b.name, route: b.route?._id || b.route, capacity: b.capacity, isActive: b.isActive });
+const snap = (b) => ({ regNo: b.regNo, name: b.name, vehicleType: b.vehicleType, route: b.route?._id || b.route, capacity: b.capacity, isActive: b.isActive });
 
 async function routeOrNull(id) {
   const rid = v.objectId(id, 'Route', false);
@@ -31,15 +31,29 @@ async function routeOrNull(id) {
 }
 
 router.get(
+  '/types',
+  asyncHandler(async (req, res) => {
+    const used = await Bus.distinct('vehicleType', { vehicleType: { $nin: [null, ''] } });
+    const types = Array.from(new Set([...Bus.VEHICLE_TYPES, ...used])).sort();
+    res.json({ items: types });
+  })
+);
+
+router.get(
   '/',
   asyncHandler(async (req, res) => {
     const q = {};
     if (req.query.active === '1') q.isActive = true;
     if (req.query.active === '0') q.isActive = false;
     if (req.query.status === 'IN' || req.query.status === 'OUT') q.currentStatus = req.query.status;
+    if (req.query.vehicleType) q.vehicleType = String(req.query.vehicleType).trim();
     if (req.query.q) {
       const s = String(req.query.q).slice(0, 40);
-      q.$or = [{ regNoKey: new RegExp(v.escapeRegex(Bus.normalizeReg(s)), 'i') }, { name: new RegExp(v.escapeRegex(s), 'i') }];
+      q.$or = [
+        { regNoKey: new RegExp(v.escapeRegex(Bus.normalizeReg(s)), 'i') },
+        { name: new RegExp(v.escapeRegex(s), 'i') },
+        { vehicleType: new RegExp(v.escapeRegex(s), 'i') },
+      ];
     }
     const items = await Bus.find(q).populate('route', 'name code distanceKm').sort({ regNo: 1 }).limit(2000);
     res.json({ items });
@@ -51,12 +65,12 @@ router.post(
   authorize(ROLES.SUPER_ADMIN, ROLES.ADMIN, 'buses.add'),
   asyncHandler(async (req, res) => {
     const regNo = v.str(req.body.regNo, 'Registration number', { min: 4, max: 30 });
-    const capacityVal = req.body.capacity !== undefined && req.body.capacity !== null && req.body.capacity !== ''
-      ? v.num(req.body.capacity, 'Bus capacity', { min: 1, max: 500, integer: true })
-      : null;
+    const vehicleType = v.str(req.body.vehicleType, 'Vehicle type', { min: 2, max: 40 });
+    const capacityVal = v.num(req.body.capacity, 'Seat capacity', { min: 1, max: 500, integer: true });
     const bus = await Bus.create({
       regNo,
       name: v.str(req.body.name, 'Bus name', { required: false, max: 120 }),
+      vehicleType,
       route: await routeOrNull(req.body.routeId),
       capacity: capacityVal,
       isActive: req.body.isActive === undefined ? true : v.bool(req.body.isActive),
@@ -133,6 +147,11 @@ router.put(
     const before = snap(bus);
     if (req.body.regNo !== undefined) bus.regNo = v.str(req.body.regNo, 'Registration number', { min: 4, max: 30 });
     if (req.body.name !== undefined) bus.name = v.str(req.body.name, 'Bus name', { required: false, max: 120 }) || '';
+    if (req.body.vehicleType !== undefined) {
+      bus.vehicleType = req.body.vehicleType === null || req.body.vehicleType === ''
+        ? null
+        : v.str(req.body.vehicleType, 'Vehicle type', { min: 2, max: 40 });
+    }
     if (req.body.routeId !== undefined) bus.route = await routeOrNull(req.body.routeId);
     if (req.body.capacity !== undefined) {
       bus.capacity = (req.body.capacity === null || req.body.capacity === '')

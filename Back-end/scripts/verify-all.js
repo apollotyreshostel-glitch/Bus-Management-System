@@ -66,21 +66,27 @@ async function runVerification() {
   server = app.listen(PORT);
   console.log(`\n2. AUTHENTICATION & DEFAULT ACCOUNTS LOGIN`);
 
-  // 2. Login as Super Admin
-  const saLogin = await request('POST', '/auth/login', { username: 'superadmin', password: 'superadmin123' });
-  assert(saLogin.status === 200 && saLogin.data.token, 'Super Admin logs in with superadmin / superadmin123');
+  // 2. Login as Super Admin (uses env vars; never hardcode passwords)
+  const SA_USER = process.env.SUPERADMIN_USERNAME || 'superadmin';
+  const SA_PASS = process.env.SUPERADMIN_PASSWORD;
+  const AD_PASS = process.env.ADMIN_PASSWORD;
+  const SE_PASS = process.env.SECURITY_PASSWORD;
+  if (!SA_PASS) throw new Error('Set SUPERADMIN_PASSWORD in environment to run verify-all.js');
+
+  const saLogin = await request('POST', '/auth/login', { username: SA_USER, password: SA_PASS });
+  assert(saLogin.status === 200 && saLogin.data.token, 'Super Admin logs in with database credentials');
   const SA_TOKEN = saLogin.data?.token;
   assert(saLogin.data?.user?.role === 'SUPER_ADMIN', 'Super Admin received role SUPER_ADMIN in user profile');
 
   // Login as Admin
-  const adLogin = await request('POST', '/auth/login', { username: 'admin', password: 'admin123' });
-  assert(adLogin.status === 200 && adLogin.data.token, 'Admin logs in with admin / admin123');
+  const adLogin = await request('POST', '/auth/login', { username: 'admin', password: AD_PASS });
+  assert(adLogin.status === 200 && adLogin.data.token, 'Admin logs in with env credentials');
   const AD_TOKEN = adLogin.data?.token;
   assert(adLogin.data?.user?.role === 'ADMIN', 'Admin received role ADMIN in user profile');
 
   // Login as Security
-  const seLogin = await request('POST', '/auth/login', { username: 'security', password: 'security123' });
-  assert(seLogin.status === 200 && seLogin.data.token, 'Security logs in with security / security123');
+  const seLogin = await request('POST', '/auth/login', { username: 'security', password: SE_PASS });
+  assert(seLogin.status === 200 && seLogin.data.token, 'Security logs in with env credentials');
   const SE_TOKEN = seLogin.data?.token;
   assert(seLogin.data?.user?.role === 'SECURITY', 'Security received role SECURITY in user profile');
 

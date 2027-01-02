@@ -54,6 +54,18 @@ const time = (v, label) => {
   return v;
 };
 
+const email = (v, label = 'Email', { required = true, max = 120 } = {}) => {
+  if (v === undefined || v === null || v === '') {
+    if (required) throw new ApiError(400, `${label} is required`);
+    return undefined;
+  }
+  if (typeof v !== 'string') throw new ApiError(400, `${label} must be text`);
+  const s = v.trim().toLowerCase();
+  if (s.length > max) throw new ApiError(400, `${label} must be at most ${max} characters`);
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s)) throw new ApiError(400, `${label} must be a valid email address`);
+  return s;
+};
+
 const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-module.exports = { str, objectId, num, bool, password, hexColor, time, escapeRegex };
+module.exports = { str, email, objectId, num, bool, password, hexColor, time, escapeRegex };

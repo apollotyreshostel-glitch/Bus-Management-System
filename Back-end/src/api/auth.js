@@ -2,11 +2,13 @@ const express = require('express');
 const bcrypt = require('bcryptjs');
 const rateLimit = require('express-rate-limit');
 const User = require('../models/User');
+const SuperAdmin = require('../models/SuperAdmin');
 const ApiError = require('../utils/ApiError');
 const asyncHandler = require('../utils/asyncHandler');
 const v = require('../utils/validate');
 const { authenticate, signToken } = require('../middleware/auth');
 const { logActivity } = require('../utils/activity');
+const { getRolePermissions } = require('../services/roleService');
 
 const router = express.Router();
 const DUMMY_HASH = bcrypt.hashSync('dummy-password-for-timing', 10);
@@ -23,26 +25,42 @@ router.post(
   '/login',
   loginLimiter,
   asyncHandler(async (req, res) => {
-    const username = v.str(req.body.username, 'Username', { max: 60 }).toLowerCase();
+    const identifier = v.str(req.body.username || req.body.email, 'Username or email', { max: 120 }).toLowerCase();
     const pwd = typeof req.body.password === 'string' ? req.body.password : '';
-    const user = await User.findOne({ username }).select('+passwordHash');
-    const ok = await bcrypt.compare(pwd, user ? user.passwordHash : DUMMY_HASH);
-    if (!user || !ok) {
-      await logActivity(req, 'LOGIN_FAILED', { meta: { username } });
+
+    // Check dedicated SuperAdmin collection first (supports username or email)
+    let account = await SuperAdmin.findOne({
+      $or: [{ username: identifier }, { email: identifier }],
+    }).select('+passwordHash');
+    let authKind = 'superadmin';
+
+    if (!account) {
+      // Fall back to regular Users collection (Admin, Security, custom roles)
+      account = await User.findOne({ username: identifier }).select('+passwordHash');
+      authKind = 'user';
+    }
+
+    const ok = await bcrypt.compare(pwd, account ? account.passwordHash : DUMMY_HASH);
+    if (!account || !ok) {
+      await logActivity(req, 'LOGIN_FAILED', { meta: { username: identifier } });
       throw new ApiError(401, 'Invalid username or password');
     }
-    if (!user.isActive) {
-      await logActivity(req, 'LOGIN_BLOCKED', { actor: user, meta: { reason: 'inactive' } });
+    if (!account.isActive) {
+      await logActivity(req, 'LOGIN_BLOCKED', { actor: account, meta: { reason: 'inactive' } });
       throw new ApiError(403, 'This account has been deactivated. Contact the Super Admin.');
     }
-    user.lastLoginAt = new Date();
-    await user.save();
-    await logActivity(req, 'LOGIN', { actor: user, entity: 'User', entityId: user._id });
-    const { getRolePermissions } = require('../services/roleService');
-    const permissions = await getRolePermissions(user.role);
-    const userJson = user.toJSON();
+
+    account.lastLoginAt = new Date();
+    await account.save();
+
+    const entity = authKind === 'superadmin' ? 'SuperAdmin' : 'User';
+    await logActivity(req, 'LOGIN', { actor: account, entity, entityId: account._id });
+
+    const permissions = await getRolePermissions(account.role);
+    const userJson = account.toJSON();
     userJson.permissions = permissions;
-    res.json({ token: signToken(user), user: userJson });
+
+    res.json({ token: signToken(account, authKind), user: userJson });
   })
 );
 
@@ -52,7 +70,8 @@ router.post(
   '/logout',
   authenticate,
   asyncHandler(async (req, res) => {
-    await logActivity(req, 'LOGOUT', { entity: 'User', entityId: req.user._id });
+    const entity = req.authKind === 'superadmin' ? 'SuperAdmin' : 'User';
+    await logActivity(req, 'LOGOUT', { entity, entityId: req.user._id });
     res.json({ message: 'Signed out' });
   })
 );
@@ -61,16 +80,27 @@ router.post(
   '/change-password',
   authenticate,
   asyncHandler(async (req, res) => {
-    const user = await User.findById(req.user._id).select('+passwordHash');
-    if (!(await bcrypt.compare(String(req.body.currentPassword || ''), user.passwordHash))) {
+    const Model = req.authKind === 'superadmin' ? SuperAdmin : User;
+    const entity = req.authKind === 'superadmin' ? 'SuperAdmin' : 'User';
+
+    const account = await Model.findById(req.user._id).select('+passwordHash');
+    if (!account) throw new ApiError(404, 'Account not found');
+
+    if (!(await bcrypt.compare(String(req.body.currentPassword || ''), account.passwordHash))) {
       throw new ApiError(400, 'Current password is incorrect');
     }
     v.password(req.body.newPassword);
-    user.passwordHash = await bcrypt.hash(req.body.newPassword, 12);
-    user.tokenVersion += 1; // invalidates every other session
-    await user.save();
-    await logActivity(req, 'PASSWORD_CHANGE', { entity: 'User', entityId: user._id });
-    res.json({ token: signToken(user), message: 'Password changed' });
+    if (String(req.body.currentPassword || '') === String(req.body.newPassword || '')) {
+      throw new ApiError(400, 'New password must be different from current password');
+    }
+
+    account.passwordHash = await bcrypt.hash(req.body.newPassword, 12);
+    account.tokenVersion += 1; // invalidates every other session
+    if (req.authKind === 'superadmin') account.mustChangePassword = false;
+    await account.save();
+
+    await logActivity(req, 'PASSWORD_CHANGE', { entity, entityId: account._id });
+    res.json({ token: signToken(account, req.authKind), message: 'Password changed' });
   })
 );
 

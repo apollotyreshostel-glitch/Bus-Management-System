@@ -6,7 +6,7 @@ const notFound = (req, res, next) => next(new ApiError(404, `Route not found: ${
 const errorHandler = (err, req, res, next) => {
   if (err.code === 11000) {
     const field = Object.keys(err.keyPattern || err.keyValue || {})[0] || 'value';
-    const labels = { regNoKey: 'bus registration number', qrId: 'QR identifier', username: 'username', name: 'name', code: 'code' };
+    const labels = { regNoKey: 'bus registration number', qrId: 'QR identifier', username: 'username', email: 'email', superAdminId: 'Super Admin ID', name: 'name', code: 'code' };
     return res.status(409).json({ message: `Duplicate ${labels[field] || field}: this already exists`, code: 'DUPLICATE' });
   }
   if (err.name === 'ValidationError') {
